@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ループエンジニアリング</title>
+<style>
+  :root { --bg: #0f1117; --accent: #6c63ff; --accent2: #34d399; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    overflow: hidden;
+  }
+  #slides { position: fixed; inset: 0; }
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  .slide.active { opacity: 1; pointer-events: auto; }
+  .slide img {
+    width: 100%; height: 100%;
+    object-fit: contain; display: block;
+  }
+  #progress-bar {
+    position: fixed; top: 0; left: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    width: 0; z-index: 30; transition: width 0.4s ease;
+  }
+  #slide-counter {
+    position: fixed; bottom: 16px; right: 20px; z-index: 30;
+    font-size: 13px; letter-spacing: 0.05em; color: rgba(255,255,255,0.5);
+    font-variant-numeric: tabular-nums;
+  }
+  .nav-btn {
+    position: fixed; top: 50%;
+    z-index: 30; width: 56px; height: 56px; border-radius: 50%;
+    border: none; color: #eae8ff; font-size: 20px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      linear-gradient(150deg, rgba(108,99,255,0.24), rgba(52,211,153,0.12)),
+      rgba(18,20,30,0.55);
+    box-shadow:
+      0 8px 24px rgba(0,0,0,0.45),
+      inset 0 1px 0 rgba(255,255,255,0.18);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    transform: translateY(-50%) scale(1);
+    transition: transform 0.24s cubic-bezier(.2,.8,.2,1),
+                box-shadow 0.28s ease, background 0.28s ease, opacity 0.25s ease, color 0.2s ease;
+  }
+  /* glowing gradient ring */
+  .nav-btn::before {
+    content: ""; position: absolute; inset: -1.5px; border-radius: 50%; padding: 1.5px;
+    background: linear-gradient(140deg, #6c63ff, #a78bfa 45%, #34d399);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    opacity: 0.55; transition: opacity 0.28s ease;
+  }
+  .nav-btn::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    box-shadow: 0 0 0 0 rgba(108,99,255,0); transition: box-shadow 0.3s ease;
+  }
+  .nav-btn:hover {
+    transform: translateY(-50%) scale(1.12); color: #fff;
+    background:
+      linear-gradient(150deg, rgba(108,99,255,0.42), rgba(52,211,153,0.20)),
+      rgba(18,20,30,0.6);
+    box-shadow:
+      0 0 30px rgba(108,99,255,0.55),
+      0 10px 28px rgba(0,0,0,0.5),
+      inset 0 1px 0 rgba(255,255,255,0.25);
+  }
+  .nav-btn:hover::before { opacity: 1; }
+  .nav-btn:active { transform: translateY(-50%) scale(0.95); }
+  .nav-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(108,99,255,0.45); }
+  #btn-prev { left: 24px; } #btn-next { right: 24px; }
+  #btn-prev:hover { transform: translateY(-50%) scale(1.12) translateX(-2px); }
+  #btn-next:hover { transform: translateY(-50%) scale(1.12) translateX(2px); }
+  @media print {
+    body { overflow: visible; }
+    .slide { position: relative; opacity: 1 !important; page-break-after: always; height: 100vh; }
+    .nav-btn, #progress-bar, #slide-counter { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+<button class="nav-btn" id="btn-prev" aria-label="前へ">&#10094;</button>
+<button class="nav-btn" id="btn-next" aria-label="次へ">&#10095;</button>
+
+<div id="slides">
+  <div class="slide active" id="s1"><img src="slides/s1.png" alt="スライド1"></div>
+  <div class="slide" id="s2"><img src="slides/s2.png" alt="スライド2"></div>
+  <div class="slide" id="s3"><img src="slides/s3.png" alt="スライド3"></div>
+  <div class="slide" id="s4"><img src="slides/s4.png" alt="スライド4"></div>
+  <div class="slide" id="s5"><img src="slides/s5.png" alt="スライド5"></div>
+  <div class="slide" id="s5b"><img src="slides/s5b.png" alt="ループにする3つの嬉しさ"></div>
+  <div class="slide" id="s6"><img src="slides/s6.png" alt="スライド6"></div>
+  <div class="slide" id="s7"><img src="slides/s7.png" alt="スライド7"></div>
+  <div class="slide" id="s8"><img src="slides/s8.png" alt="スライド8"></div>
+  <div class="slide" id="s9"><img src="slides/s9.png" alt="スライド9"></div>
+  <div class="slide" id="s10"><img src="slides/s10.png" alt="スライド10"></div>
+  <div class="slide" id="s11"><img src="slides/s11.png" alt="スライド11"></div>
+  <div class="slide" id="s12"><img src="slides/s12.png" alt="スライド12"></div>
+  <div class="slide" id="s13"><img src="slides/s13.png" alt="スライド13"></div>
+  <div class="slide" id="s14"><img src="slides/s14.png" alt="スライド14"></div>
+  <div class="slide" id="s15"><img src="slides/s15.png" alt="スライド15"></div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  let current = 0;
+  const progressBar = document.getElementById('progress-bar');
+  const counter = document.getElementById('slide-counter');
+  const btnPrev = document.getElementById('btn-prev');
+  const btnNext = document.getElementById('btn-next');
+
+  function goTo(index) {
+    if (index < 0 || index >= total) return;
+    slides[current].classList.remove('active');
+    current = index;
+    slides[current].classList.add('active');
+    const pct = total > 1 ? (current / (total - 1)) * 100 : 100;
+    progressBar.style.width = pct + '%';
+    counter.textContent = (current + 1) + ' / ' + total;
+    btnPrev.style.opacity = current === 0 ? '0.3' : '1';
+    btnNext.style.opacity = current === total - 1 ? '0.3' : '1';
+  }
+  function next() { goTo(current + 1); }
+  function prev() { goTo(current - 1); }
+  btnNext.addEventListener('click', next);
+  btnPrev.addEventListener('click', prev);
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') { e.preventDefault(); goTo(0); }
+    else if (e.key === 'End') { e.preventDefault(); goTo(total - 1); }
+  });
+  let tsx = 0, tsy = 0;
+  document.addEventListener('touchstart', function(e){ tsx=e.touches[0].clientX; tsy=e.touches[0].clientY; }, {passive:true});
+  document.addEventListener('touchend', function(e){
+    const dx=e.changedTouches[0].clientX-tsx, dy=e.changedTouches[0].clientY-tsy;
+    if (Math.abs(dx)>Math.abs(dy) && Math.abs(dx)>40) { if (dx<0) next(); else prev(); }
+  }, {passive:true});
+  document.getElementById('slides').addEventListener('click', function(e){
+    if (e.target.closest('.nav-btn')) return;
+    const x=e.clientX, w=window.innerWidth;
+    if (x > w*0.6) next(); else if (x < w*0.4) prev();
+  });
+  var _h = location.hash.match(/^#s(\d+)$/);
+  goTo(_h ? Math.max(0, Math.min(parseInt(_h[1],10)-1, total-1)) : 0);
+})();
+</script>
+</body>
+</html>
