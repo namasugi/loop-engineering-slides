@@ -5,119 +5,445 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ループエンジニアリング</title>
 <style>
-  :root { --bg: #0f1117; --accent: #6c63ff; --accent2: #34d399; }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; }
-  body {
-    background: var(--bg); color: #fff;
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
-    overflow: hidden;
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --paper: #F7F4EE;
+    --ink: #191714;
+    --accent: #D9481C;
+    --sub: #7A756B;
+    --hairline: rgba(25,23,20,0.18);
+    --sans: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', YuGothic, sans-serif;
+    --serif: 'Hiragino Mincho ProN', 'Yu Mincho', serif;
   }
-  #slides { position: fixed; inset: 0; }
-  .slide {
-    position: absolute; inset: 0;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--bg);
-    opacity: 0; pointer-events: none;
-    transition: opacity 0.4s ease;
-  }
-  .slide.active { opacity: 1; pointer-events: auto; }
-  .slide img {
+
+  html, body {
     width: 100%; height: 100%;
-    object-fit: contain; display: block;
+    background: var(--paper);
+    font-family: var(--sans);
+    color: var(--ink);
+    overflow: hidden;
+    user-select: none;
   }
+
+  /* ── Progress bar ── */
   #progress-bar {
-    position: fixed; top: 0; left: 0; height: 3px;
-    background: linear-gradient(90deg, var(--accent), var(--accent2));
-    width: 0; z-index: 30; transition: width 0.4s ease;
+    position: fixed; top: 0; left: 0;
+    height: 3px; background: var(--accent);
+    transition: width 0.4s ease;
+    z-index: 100;
   }
+
+  /* ── Slide counter ── */
   #slide-counter {
-    position: fixed; bottom: 16px; right: 20px; z-index: 30;
-    font-size: 13px; letter-spacing: 0.05em; color: rgba(255,255,255,0.5);
+    position: fixed; bottom: 26px; right: 40px;
+    color: var(--sub); font-size: 12px;
+    z-index: 100; letter-spacing: 0.12em;
     font-variant-numeric: tabular-nums;
   }
+  #deck-name {
+    position: fixed; bottom: 26px; left: 40px;
+    color: var(--sub); font-size: 11px;
+    z-index: 100; letter-spacing: 0.14em;
+  }
+
+  /* ── Navigation ── */
   .nav-btn {
-    position: fixed; top: 50%;
-    z-index: 30; width: 56px; height: 56px; border-radius: 50%;
-    border: none; color: #eae8ff; font-size: 20px; line-height: 1; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    background:
-      linear-gradient(150deg, rgba(108,99,255,0.24), rgba(52,211,153,0.12)),
-      rgba(18,20,30,0.55);
-    box-shadow:
-      0 8px 24px rgba(0,0,0,0.45),
-      inset 0 1px 0 rgba(255,255,255,0.18);
-    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-    transform: translateY(-50%) scale(1);
-    transition: transform 0.24s cubic-bezier(.2,.8,.2,1),
-                box-shadow 0.28s ease, background 0.28s ease, opacity 0.25s ease, color 0.2s ease;
+    position: fixed; bottom: 20px; z-index: 100;
+    background: none; border: none; cursor: pointer;
+    color: var(--ink); font-size: 20px; padding: 6px 10px;
+    opacity: 0.55; transition: opacity 0.2s;
+    font-family: var(--sans);
   }
-  /* glowing gradient ring */
-  .nav-btn::before {
-    content: ""; position: absolute; inset: -1.5px; border-radius: 50%; padding: 1.5px;
-    background: linear-gradient(140deg, #6c63ff, #a78bfa 45%, #34d399);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor; mask-composite: exclude;
-    opacity: 0.55; transition: opacity 0.28s ease;
+  .nav-btn:hover { opacity: 1; }
+  #btn-prev { right: 158px; }
+  #btn-next { right: 118px; }
+
+  /* ── Slides ── */
+  #slides { width: 100%; height: 100%; position: relative; }
+  .slide {
+    position: absolute; inset: 0;
+    background: var(--paper);
+    padding: 64px 90px 70px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.4s ease;
+    display: flex; flex-direction: column;
   }
-  .nav-btn::after {
-    content: ""; position: absolute; inset: 0; border-radius: 50%;
-    box-shadow: 0 0 0 0 rgba(108,99,255,0); transition: box-shadow 0.3s ease;
+  .slide.active { opacity: 1; pointer-events: auto; }
+
+  /* ── Kicker header ── */
+  .head {
+    display: flex; align-items: baseline; gap: 14px;
+    border-bottom: 1.5px solid var(--ink);
+    padding-bottom: 12px; margin-bottom: 40px;
   }
-  .nav-btn:hover {
-    transform: translateY(-50%) scale(1.12); color: #fff;
-    background:
-      linear-gradient(150deg, rgba(108,99,255,0.42), rgba(52,211,153,0.20)),
-      rgba(18,20,30,0.6);
-    box-shadow:
-      0 0 30px rgba(108,99,255,0.55),
-      0 10px 28px rgba(0,0,0,0.5),
-      inset 0 1px 0 rgba(255,255,255,0.25);
+  .head .no { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: 0.1em; }
+  .head .kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.22em; color: var(--ink); }
+
+  /* ── Ghost numeral ── */
+  .ghost {
+    position: absolute; right: 48px; top: 12px;
+    font-size: 180px; font-weight: 800; line-height: 1;
+    color: rgba(25,23,20,0.055); pointer-events: none;
+    font-variant-numeric: tabular-nums;
   }
-  .nav-btn:hover::before { opacity: 1; }
-  .nav-btn:active { transform: translateY(-50%) scale(0.95); }
-  .nav-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(108,99,255,0.45); }
-  #btn-prev { left: 24px; } #btn-next { right: 24px; }
-  #btn-prev:hover { transform: translateY(-50%) scale(1.12) translateX(-2px); }
-  #btn-next:hover { transform: translateY(-50%) scale(1.12) translateX(2px); }
+
+  /* ── Typography ── */
+  h1 { font-size: clamp(36px,4.5vw,66px); font-weight: 800; line-height: 1.25; letter-spacing: 0.01em; white-space: nowrap; }
+  h2 { font-size: clamp(26px,3.2vw,42px); font-weight: 800; line-height: 1.3; }
+  .lead { font-size: clamp(15px,1.7vw,20px); color: var(--ink); line-height: 1.9; }
+  .note { font-size: 12px; color: var(--sub); line-height: 1.8; }
+  .serif { font-family: var(--serif); }
+  .accent { color: var(--accent); }
+
+  .body-center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 28px; max-width: 1060px; }
+
+  code.k {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.85em; color: var(--accent);
+    border: 1px solid var(--hairline); border-radius: 3px;
+    padding: 1px 7px; background: rgba(217,72,28,0.05);
+  }
+
+  /* ── Big quote ── */
+  .bigquote {
+    font-family: var(--serif);
+    font-size: clamp(28px,3.6vw,48px);
+    line-height: 1.75; font-weight: 600;
+    max-width: 20em;
+  }
+  .bigquote em { font-style: normal; color: var(--accent); }
+  .attr { font-size: 13px; color: var(--sub); letter-spacing: 0.06em; }
+
+  /* ── Versus (2 big words) ── */
+  .versus { display: flex; width: 100%; max-width: 980px; align-items: stretch; }
+  .versus .v {
+    flex: 1; padding: 8px 40px;
+    display: flex; flex-direction: column; gap: 14px; justify-content: center;
+  }
+  .versus .v + .v { border-left: 1.5px solid var(--ink); }
+  .v .v-label { font-size: 15px; font-weight: 700; letter-spacing: 0.2em; color: var(--sub); }
+  .v .v-word { font-size: clamp(40px,5vw,68px); font-weight: 800; line-height: 1.15; }
+  .v .v-note { font-size: 13px; color: var(--sub); line-height: 1.7; }
+
+  /* ── Layer stack ── */
+  .stack { width: 100%; max-width: 760px; display: flex; flex-direction: column; }
+  .stack .row {
+    display: flex; align-items: baseline; gap: 20px;
+    padding: 18px 8px; border-bottom: 1px solid var(--hairline);
+  }
+  .stack .row:first-child { border-top: 1px solid var(--hairline); }
+  .stack .row .n { font-size: 13px; font-weight: 800; color: var(--sub); width: 30px; font-variant-numeric: tabular-nums; }
+  .stack .row .t { font-size: clamp(18px,2.1vw,26px); font-weight: 700; flex: 1; }
+  .stack .row .d { font-size: 13px; color: var(--sub); }
+  .stack .row.now { border-bottom: 2px solid var(--accent); }
+  .stack .row.now .n, .stack .row.now .t { color: var(--accent); }
+  .stack .row.now .d { color: var(--ink); font-weight: 600; }
+
+  /* ── Flow (loop anatomy) ── */
+  .flow { display: flex; align-items: center; gap: 0; width: 100%; max-width: 1020px; }
+  .fstep {
+    flex: 1; border: 1.5px solid var(--ink); border-radius: 3px;
+    padding: 24px 14px 20px; text-align: center; position: relative;
+    background: var(--paper);
+  }
+  .fstep .fn { position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 800;
+    width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .fstep.design .fn { background: var(--accent); }
+  .fstep .ft { font-size: clamp(17px,1.9vw,23px); font-weight: 800; }
+  .fstep .fe { font-size: 11px; color: var(--sub); letter-spacing: 0.1em; margin-top: 5px; }
+  .fstep.ai { border-style: dashed; border-color: var(--sub); }
+  .fstep.ai .ft { color: var(--sub); }
+  .farrow { width: 44px; text-align: center; font-size: 20px; color: var(--ink); flex-shrink: 0; }
+
+  /* ── Type columns ── */
+  .types { display: flex; gap: 28px; width: 100%; }
+  .type { flex: 1; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; border-top: 1.5px solid var(--ink); }
+  .type img { width: 96px; height: 96px; object-fit: contain; margin: 8px 0 2px; }
+  .type .tn { font-size: clamp(17px,1.9vw,22px); font-weight: 800; }
+  .type .te { font-size: 11px; color: var(--sub); letter-spacing: 0.08em; }
+  .type .td { font-size: 13px; line-height: 1.75; color: var(--ink); }
+
+  .prog-arrow { display: flex; align-items: center; gap: 14px; color: var(--sub); font-size: 13px; letter-spacing: 0.06em; margin-top: 6px; }
+  .prog-arrow .bar { flex: 1; height: 1.5px; background: var(--ink); position: relative; }
+  .prog-arrow .bar::after { content: ""; position: absolute; right: -1px; top: -4.5px;
+    border-left: 9px solid var(--ink); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+
+  /* ── Duo (maker/checker) ── */
+  .duo { display: flex; gap: 48px; width: 100%; max-width: 900px; }
+  .duo .half { flex: 1; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .duo img { width: min(26vh, 250px); height: min(26vh, 250px); object-fit: contain; }
+  .duo .dn { font-size: clamp(20px,2.3vw,28px); font-weight: 800; }
+  .duo .dd { font-size: 13px; color: var(--sub); }
+
+  /* ── Rule sentence ── */
+  .rule { font-size: clamp(22px,2.8vw,36px); font-weight: 800; line-height: 1.6; }
+  .rule .accent { border-bottom: 3px solid var(--accent); padding-bottom: 2px; }
+
+  /* ── Guard list / checklist ── */
+  .biglist { display: flex; flex-direction: column; width: 100%; max-width: 880px; }
+  .biglist .item {
+    display: flex; align-items: baseline; gap: 24px;
+    padding: 22px 8px; border-bottom: 1px solid var(--hairline);
+  }
+  .biglist .item:first-child { border-top: 1px solid var(--hairline); }
+  .biglist .mark { font-size: 15px; font-weight: 800; color: var(--accent); width: 34px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .biglist .bt { font-size: clamp(19px,2.3vw,28px); font-weight: 800; }
+  .biglist .bd { font-size: 13px; color: var(--sub); margin-left: auto; text-align: right; line-height: 1.6; }
+
+  /* ── Steps grid ── */
+  .steps6 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 64px; width: 100%; max-width: 940px; }
+  .steps6 .s {
+    display: flex; align-items: baseline; gap: 18px;
+    padding: 19px 4px; border-bottom: 1px solid var(--hairline);
+  }
+  .steps6 .s:nth-child(-n+2) { border-top: 1px solid var(--hairline); }
+  .steps6 .sn { font-size: 14px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .steps6 .st { font-size: clamp(16px,1.8vw,21px); font-weight: 700; }
+  .steps6 .sd { font-size: 12px; color: var(--sub); margin-left: auto; text-align: right; }
+
+  /* ── Title slide ── */
+  .title-slide { flex-direction: row; align-items: center; gap: 40px; padding: 70px 90px; }
+  .title-left { flex: 1.05; display: flex; flex-direction: column; gap: 26px; }
+  .title-left .over { font-size: 13px; letter-spacing: 0.3em; color: var(--accent); font-weight: 700; }
+  .title-rule { width: 64px; height: 3px; background: var(--ink); }
+  .title-right { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .title-right img { width: 100%; max-height: 66vh; object-fit: contain; }
+
+  /* ── Final slide ── */
+  .final { justify-content: center; align-items: center; text-align: center; gap: 36px; }
+
+  img { -webkit-user-drag: none; }
+
+  /* print */
   @media print {
-    body { overflow: visible; }
     .slide { position: relative; opacity: 1 !important; page-break-after: always; height: 100vh; }
-    .nav-btn, #progress-bar, #slide-counter { display: none; }
+    .nav-btn, #progress-bar, #slide-counter, #deck-name { display: none; }
   }
 </style>
 </head>
 <body>
+
 <div id="progress-bar"></div>
+<div id="deck-name">LOOP ENGINEERING</div>
 <div id="slide-counter"></div>
-<button class="nav-btn" id="btn-prev" aria-label="前へ">&#10094;</button>
-<button class="nav-btn" id="btn-next" aria-label="次へ">&#10095;</button>
+<button class="nav-btn" id="btn-prev" aria-label="前へ">←</button>
+<button class="nav-btn" id="btn-next" aria-label="次へ">→</button>
 
 <div id="slides">
-  <div class="slide active" id="s1"><img src="slides/s1.png" alt="スライド1"></div>
-  <div class="slide" id="s2"><img src="slides/s2.png" alt="スライド2"></div>
-  <div class="slide" id="s3"><img src="slides/s3.png" alt="スライド3"></div>
-  <div class="slide" id="s4"><img src="slides/s4.png" alt="スライド4"></div>
-  <div class="slide" id="s5"><img src="slides/s5.png" alt="スライド5"></div>
-  <div class="slide" id="s5b"><img src="slides/s5b.png" alt="ループにする3つの嬉しさ"></div>
-  <div class="slide" id="s6"><img src="slides/s6.png" alt="スライド6"></div>
-  <div class="slide" id="s7"><img src="slides/s7.png" alt="スライド7"></div>
-  <div class="slide" id="s8"><img src="slides/s8.png" alt="スライド8"></div>
-  <div class="slide" id="s9"><img src="slides/s9.png" alt="スライド9"></div>
-  <div class="slide" id="s10"><img src="slides/s10.png" alt="スライド10"></div>
-  <div class="slide" id="s11"><img src="slides/s11.png" alt="スライド11"></div>
-  <div class="slide" id="s12"><img src="slides/s12.png" alt="スライド12"></div>
-  <div class="slide" id="s13"><img src="slides/s13.png" alt="スライド13"></div>
-  <div class="slide" id="s14"><img src="slides/s14.png" alt="スライド14"></div>
-  <div class="slide" id="s15"><img src="slides/s15.png" alt="スライド15"></div>
-</div>
+
+  <!-- 1: Title -->
+  <div class="slide title-slide active" id="s1">
+    <div class="title-left">
+      <div class="over">LOOP ENGINEERING</div>
+      <h1>ループ<br>エンジニアリング</h1>
+      <div class="title-rule"></div>
+      <p class="lead">「自分で打つ」のをやめて、<br><strong>「回る仕組み」を作る。</strong></p>
+      <p class="note">Claude 公式ブログ「Getting Started with Loops」（2026）より</p>
+    </div>
+    <div class="title-right"><img src="slide-assets/v3/hero.png" alt=""></div>
+  </div>
+
+  <!-- 2: 定義 -->
+  <div class="slide" id="s2">
+    <div class="head"><span class="no">01</span><span class="kicker">定義</span></div>
+    <div class="ghost">01</div>
+    <div class="body-center">
+      <p class="bigquote">ループとは、<em>停止条件</em>を満たすまで<br>作業のサイクルを繰り返す<br>エージェントである。</p>
+      <p class="attr">— Claude 公式ブログ「Getting Started with Loops」</p>
+      <p class="note">「ループエンジニアリング」という呼び名はコミュニティ発（Addy Osmani）。公式はシンプルに "loops" と呼ぶ。</p>
+    </div>
+  </div>
+
+  <!-- 3: なぜ今 -->
+  <div class="slide" id="s3">
+    <div class="head"><span class="no">02</span><span class="kicker">なぜ今か</span></div>
+    <div class="ghost">02</div>
+    <div class="body-center">
+      <div class="versus">
+        <div class="v">
+          <span class="v-label">生成</span>
+          <span class="v-word">ほぼ ¥0</span>
+          <span class="v-note">書く・作るはAIに任せられる</span>
+        </div>
+        <div class="v">
+          <span class="v-label">判断</span>
+          <span class="v-word accent">ボトルネック</span>
+          <span class="v-note">「正しいか」の検証だけが残る</span>
+        </div>
+      </div>
+      <p class="rule">だから、<span class="accent">判断と停止を設計する</span>のが人の仕事になる。</p>
+    </div>
+  </div>
+
+  <!-- 4: 位置づけ -->
+  <div class="slide" id="s4">
+    <div class="head"><span class="no">03</span><span class="kicker">位置づけ</span></div>
+    <div class="ghost">03</div>
+    <div class="body-center">
+      <div class="stack">
+        <div class="row"><span class="n">1</span><span class="t">Prompt Engineering</span><span class="d">よい指示を書く</span></div>
+        <div class="row"><span class="n">2</span><span class="t">Context Engineering</span><span class="d">適切な情報を渡す</span></div>
+        <div class="row"><span class="n">3</span><span class="t">Harness Engineering</span><span class="d">道具と環境を整える</span></div>
+        <div class="row now"><span class="n">4</span><span class="t">Loop Engineering</span><span class="d">ループ自体を設計する ← いまここ</span></div>
+      </div>
+      <p class="note">第4層は、下の3層が整っていることが前提。</p>
+    </div>
+  </div>
+
+  <!-- 5: 構造 -->
+  <div class="slide" id="s5">
+    <div class="head"><span class="no">04</span><span class="kicker">構造</span></div>
+    <div class="ghost">04</div>
+    <div class="body-center">
+      <h2>設計するのは、3つだけ。</h2>
+      <div class="flow">
+        <div class="fstep design"><span class="fn">1</span><div class="ft">起動</div><div class="fe">TRIGGER</div></div>
+        <div class="farrow">→</div>
+        <div class="fstep ai"><span class="fn">2</span><div class="ft">実行</div><div class="fe">WORK</div></div>
+        <div class="farrow">→</div>
+        <div class="fstep design"><span class="fn">3</span><div class="ft">検証</div><div class="fe">VERIFICATION</div></div>
+        <div class="farrow">→</div>
+        <div class="fstep design"><span class="fn">4</span><div class="ft">停止条件</div><div class="fe">STOP CONDITION</div></div>
+      </div>
+      <p class="lead">実行はAIがやる。人が設計するのは <strong class="accent">起動・検証・停止条件</strong>。<br>停止条件を満たすまで、2〜4 が自動で繰り返される。</p>
+    </div>
+  </div>
+
+  <!-- 6: 4つの型 -->
+  <div class="slide" id="s6">
+    <div class="head"><span class="no">05</span><span class="kicker">4つの型</span></div>
+    <div class="ghost">05</div>
+    <div class="body-center" style="max-width:100%;">
+      <div class="types">
+        <div class="type">
+          <img src="slide-assets/v3/type-turn.png" alt="">
+          <div class="tn">ターン型</div>
+          <div class="te">TURN-BASED</div>
+          <div class="td">会話の1往復。<br>完了したら止まる。</div>
+        </div>
+        <div class="type">
+          <img src="slide-assets/v3/type-goal.png" alt="">
+          <div class="tn">ゴール型</div>
+          <div class="te"><code class="k">/goal</code></div>
+          <div class="td">条件を満たすまで回る。<br>上限ターン数つき。</div>
+        </div>
+        <div class="type">
+          <img src="slide-assets/v3/type-time.png" alt="">
+          <div class="tn">時間型</div>
+          <div class="te"><code class="k">/loop</code>&nbsp;<code class="k">/schedule</code></div>
+          <div class="td">決めた間隔で回り続ける。<br>監視・定期作業に。</div>
+        </div>
+        <div class="type">
+          <img src="slide-assets/v3/type-proactive.png" alt="">
+          <div class="tn">自律型</div>
+          <div class="te">PROACTIVE</div>
+          <div class="td">人がいなくても<br>イベントで動き出す。</div>
+        </div>
+      </div>
+      <div class="prog-arrow" style="width:100%;"><span>人が付き添う</span><span class="bar"></span><span>人が抜ける</span></div>
+    </div>
+  </div>
+
+  <!-- 7: 原則1 Maker/Checker -->
+  <div class="slide" id="s7">
+    <div class="head"><span class="no">06</span><span class="kicker">原則 1</span></div>
+    <div class="ghost">06</div>
+    <div class="body-center" style="align-items:center;max-width:100%;">
+      <p class="rule">作る役と、<span class="accent">疑う役</span>を分ける。</p>
+      <div class="duo">
+        <div class="half">
+          <img src="slide-assets/v3/maker.png" alt="">
+          <div class="dn">Maker</div>
+          <div class="dd">作ることに集中する</div>
+        </div>
+        <div class="half">
+          <img src="slide-assets/v3/checker.png" alt="">
+          <div class="dn">Checker</div>
+          <div class="dd">壊すつもりで検証する</div>
+        </div>
+      </div>
+      <p class="note">自分の宿題は甘く採点してしまう。検証は、別のコンテキストを持つエージェントに。</p>
+    </div>
+  </div>
+
+  <!-- 8: 原則2 Durable State -->
+  <div class="slide" id="s8">
+    <div class="head"><span class="no">07</span><span class="kicker">原則 2</span></div>
+    <div class="ghost">07</div>
+    <div class="body-center" style="flex-direction:row;align-items:center;gap:60px;max-width:1000px;">
+      <img src="slide-assets/v3/state.png" alt="" style="width:min(30vh,280px);height:min(30vh,280px);object-fit:contain;flex-shrink:0;">
+      <div style="display:flex;flex-direction:column;gap:22px;">
+        <p class="rule">記憶は、<span class="accent">ディスクに書く</span>。</p>
+        <p class="lead">コンテキストは途切れる。回をまたぐ情報は<br><code class="k">STATE.md</code> のようなファイルに残し、毎回そこから再開する。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9: 安全 -->
+  <div class="slide" id="s9">
+    <div class="head"><span class="no">08</span><span class="kicker">安全</span></div>
+    <div class="ghost">08</div>
+    <div class="body-center">
+      <div class="biglist">
+        <div class="item"><span class="mark">a</span><span class="bt">上限を決める</span><span class="bd">最大ターン・時間・コスト。<br>どれか超えたら止まる。</span></div>
+        <div class="item"><span class="mark">b</span><span class="bt">小さく試す</span><span class="bd">いきなり全量に回さない。<br>まず一部でパイロット。</span></div>
+        <div class="item"><span class="mark">c</span><span class="bt">測る</span><span class="bd"><code class="k">/usage</code> で使用量を確認する。</span></div>
+      </div>
+      <p class="note">マルチエージェントは数百体に膨らむこともある。上限のないループは作らない。</p>
+    </div>
+  </div>
+
+  <!-- 10: 見極め -->
+  <div class="slide" id="s10">
+    <div class="head"><span class="no">09</span><span class="kicker">見極め</span></div>
+    <div class="ghost">09</div>
+    <div class="body-center">
+      <h2>ループにしていいのは、こんな仕事。</h2>
+      <div class="biglist">
+        <div class="item"><span class="mark">□</span><span class="bt">繰り返している</span><span class="bd">自分がボトルネックになっている</span></div>
+        <div class="item"><span class="mark">□</span><span class="bt">検証を文章にできる</span><span class="bd">「良い」の基準を書き出せる</span></div>
+        <div class="item"><span class="mark">□</span><span class="bt">ゴールが測れる</span><span class="bd">達成したかどうか機械が判定できる</span></div>
+        <div class="item"><span class="mark">□</span><span class="bt">発生が予測できる</span><span class="bd">いつ・どこから仕事が来るかわかる</span></div>
+      </div>
+      <p class="lead">全部あてはまるなら、ループにする。</p>
+    </div>
+  </div>
+
+  <!-- 11: 手順 -->
+  <div class="slide" id="s11">
+    <div class="head"><span class="no">10</span><span class="kicker">始め方</span></div>
+    <div class="ghost">10</div>
+    <div class="body-center">
+      <div class="steps6">
+        <div class="s"><span class="sn">1</span><span class="st">手で1周回す</span><span class="sd">まず観察</span></div>
+        <div class="s"><span class="sn">4</span><span class="st">トリガーを渡す</span><span class="sd">/goal → /schedule</span></div>
+        <div class="s"><span class="sn">2</span><span class="st">作る役と疑う役を分ける</span><span class="sd">Maker / Checker</span></div>
+        <div class="s"><span class="sn">5</span><span class="st">上限を決める</span><span class="sd">ターン・時間・コスト</span></div>
+        <div class="s"><span class="sn">3</span><span class="st">記憶をファイルに</span><span class="sd">STATE.md</span></div>
+        <div class="s"><span class="sn">6</span><span class="st">観察して直す</span><span class="sd">失敗は仕組みに反映</span></div>
+      </div>
+      <p class="note">左の列（1→2→3）で骨格を作り、右の列（4→5→6）で手を離していく。</p>
+    </div>
+  </div>
+
+  <!-- 12: まとめ -->
+  <div class="slide final" id="s12">
+    <p class="bigquote" style="text-align:center;">生成は、無料になった。<br>人は<em>検証と停止条件の設計者</em>になる。</p>
+    <p class="note">Claude 公式ブログ「Getting Started with Loops」（2026）</p>
+  </div>
+
+</div><!-- /slides -->
 
 <script>
 (function() {
   'use strict';
+
   const slides = document.querySelectorAll('.slide');
   const total = slides.length;
   let current = 0;
+
   const progressBar = document.getElementById('progress-bar');
   const counter = document.getElementById('slide-counter');
   const btnPrev = document.getElementById('btn-prev');
@@ -128,35 +454,55 @@
     slides[current].classList.remove('active');
     current = index;
     slides[current].classList.add('active');
+
     const pct = total > 1 ? (current / (total - 1)) * 100 : 100;
     progressBar.style.width = pct + '%';
     counter.textContent = (current + 1) + ' / ' + total;
-    btnPrev.style.opacity = current === 0 ? '0.3' : '1';
-    btnNext.style.opacity = current === total - 1 ? '0.3' : '1';
+
+    btnPrev.style.opacity = current === 0 ? '0.2' : '';
+    btnNext.style.opacity = current === total - 1 ? '0.2' : '';
   }
+
   function next() { goTo(current + 1); }
   function prev() { goTo(current - 1); }
+
   btnNext.addEventListener('click', next);
   btnPrev.addEventListener('click', prev);
+
   document.addEventListener('keydown', function(e) {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); next(); }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); prev(); }
-    else if (e.key === 'Home') { e.preventDefault(); goTo(0); }
-    else if (e.key === 'End') { e.preventDefault(); goTo(total - 1); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+      e.preventDefault(); next();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault(); prev();
+    } else if (e.key === 'Home') {
+      e.preventDefault(); goTo(0);
+    } else if (e.key === 'End') {
+      e.preventDefault(); goTo(total - 1);
+    }
   });
-  let tsx = 0, tsy = 0;
-  document.addEventListener('touchstart', function(e){ tsx=e.touches[0].clientX; tsy=e.touches[0].clientY; }, {passive:true});
-  document.addEventListener('touchend', function(e){
-    const dx=e.changedTouches[0].clientX-tsx, dy=e.changedTouches[0].clientY-tsy;
-    if (Math.abs(dx)>Math.abs(dy) && Math.abs(dx)>40) { if (dx<0) next(); else prev(); }
-  }, {passive:true});
-  document.getElementById('slides').addEventListener('click', function(e){
+
+  let touchStartX = 0, touchStartY = 0;
+  document.addEventListener('touchstart', function(e) {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function(e) {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) {
+      if (dx < 0) next(); else prev();
+    }
+  }, { passive: true });
+
+  document.getElementById('slides').addEventListener('click', function(e) {
     if (e.target.closest('.nav-btn')) return;
-    const x=e.clientX, w=window.innerWidth;
-    if (x > w*0.6) next(); else if (x < w*0.4) prev();
+    const x = e.clientX, w = window.innerWidth;
+    if (x > w * 0.6) next();
+    else if (x < w * 0.4) prev();
   });
+
   var _h = location.hash.match(/^#s(\d+)$/);
-  goTo(_h ? Math.max(0, Math.min(parseInt(_h[1],10)-1, total-1)) : 0);
+  goTo(_h ? Math.max(0, Math.min(parseInt(_h[1], 10) - 1, total - 1)) : 0);
 })();
 </script>
 </body>
